@@ -36,6 +36,8 @@ The core flow in `Bootstrapp.instantiateTemplate()`:
 - **`BootstrappPackage`** (`Model/BootstrappPackage.swift`) — Swift package dependency (name, URL, version) to include in generated projects
 - **`XcodeProjectGenerator`** (`XcodeProjectGenerator.swift`) — Wraps XcodeGen to generate Xcode projects from YAML specifications
 - **`JSONXcodeProjectFinalizer`** (`JSONXcodeProjectFinalizer.swift`) — Validates a template-provided JSON-format project (`project.xcproj`) after rendering
+- **`PackageVersionChecker`** (`PackageUpdates/PackageVersionChecker.swift`) — Finds the latest stable version tag of package repositories over git smart HTTP (`/info/refs?service=git-upload-pack`, no `git` or GitHub API needed) and classifies updates as minor/patch or major
+- **`SpecificationPackageVersionWriter`** (`PackageUpdates/SpecificationPackageVersionWriter.swift`) — Updates package versions in a `Bootstrapp.json` by editing only the `"version"` values as text (preserving formatting), verifying the result decodes
 - **`XcodeProjectHeaderTemplate`** (`XcodeProjectHeaderTemplate.swift`) — Writes `xcshareddata/IDETemplateMacros.plist` (file header) for both formats
 
 ### Utilities

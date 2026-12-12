@@ -5,7 +5,7 @@
 import Foundation
 
 /// A Swift package dependency to include in a generated project.
-public struct BootstrappPackage: Identifiable {
+public struct BootstrappPackage: Identifiable, Sendable {
 
     /// The package name, also used as the unique identifier.
     public var id: String { name }

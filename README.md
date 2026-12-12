@@ -193,6 +193,20 @@ print("Generated project at: \(outputPath)")
 
 Output is written to `$TMPDIR/Results/YYYY-MM-DD/<rendered-name>/`, replacing any previous result there. Pass `outputDirectory:` to create `<rendered-name>/` in another directory instead; in that case an existing `<rendered-name>/` is never replaced, and instantiation fails with `Bootstrapp.Error.outputPathAlreadyExists`.
 
+## Updating Package Versions
+
+`PackageVersionChecker` finds the latest stable version of each package from its git repository, and `SpecificationPackageVersionWriter` writes chosen versions back into a template's `Bootstrapp.json`, changing only the version values:
+
+```swift
+let updates = await PackageVersionChecker().checkForUpdates(specification.packages)
+let versions = Dictionary(uniqueKeysWithValues: updates
+    .filter { $0.status == .minorOrPatch }
+    .compactMap { update in update.latestVersion.map { (update.package.name, $0) } })
+try SpecificationPackageVersionWriter().updateVersions(versions, inSpecificationAt: specificationURL)
+```
+
+Only plain version tags (`1.2.3`, `1.2`, optionally `v`-prefixed) count; pre-releases are ignored. An update is `.major` when the major version changes, or the minor version changes below 1.0.
+
 ## CLI Usage
 
 The package includes a `bootstrapp-cli` executable:
