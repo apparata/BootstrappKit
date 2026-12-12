@@ -1,0 +1,17 @@
+name: <{APP_NAME}>
+options:
+    bundleIdPrefix: se.apparata.test
+    deploymentTarget:
+        macOS: "15.0"
+    defaultSourceDirectoryType: syncedFolder
+targets:
+    <{APP_NAME}>:
+        type: application
+        platform: macOS
+        sources:
+            - path: <{APP_NAME}>
+              excludes:
+                  - "iOS/Info.plist"
+        settings:
+            base:
+                INFOPLIST_FILE: '<{APP_NAME}>/macOS/Info.plist'

@@ -120,6 +120,42 @@ final class BootstrappKitTests: XCTestCase {
                           outputDirectory: outputDirectory)
     }
 
+    // MARK: - XcodeGen synced folders
+
+    /// Excludes and Info.plist files in a synced folder must become membership exceptions,
+    /// also when the output directory is spelled with a leading /private.
+    func testSyncedFolderExceptionsUnderPrivatePath() throws {
+        let fixtureURL = try XCTUnwrap(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
+            .appendingPathComponent("SyncedFolderProject")
+        let specificationData = try Data(contentsOf: fixtureURL.appendingPathComponent("Bootstrapp.json"))
+        let specification = try JSONDecoder().decode(BootstrappSpecification.self, from: specificationData)
+        let template = BootstrappTemplate(id: specification.id,
+                                          url: fixtureURL,
+                                          specification: specification,
+                                          document: nil,
+                                          previewImageFiles: [],
+                                          presetsPath: nil)
+
+        let temporary = URL(fileURLWithPath: NSTemporaryDirectory()).resolvingSymlinksInPath().path
+        let privateTemporary = temporary.hasPrefix("/private/") ? temporary : "/private" + temporary
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: privateTemporary),
+                          "No /private form of the temporary directory on this system.")
+        let outputDirectory = Path(privateTemporary).appendingComponent("SyncedDir-\(UUID().uuidString)")
+        defer { try? outputDirectory.remove() }
+
+        let bootstrapp = Bootstrapp(template: template,
+                                    parameters: specification.parameters.map { $0.withValue(value: "SyncedApp") },
+                                    packages: [],
+                                    outputDirectory: outputDirectory)
+        let projectPath = try bootstrapp.instantiateTemplate()
+
+        let pbxproj = try String(contentsOf: projectPath.appendingComponent("project.pbxproj").url, encoding: .utf8)
+        XCTAssertTrue(pbxproj.contains("PBXFileSystemSynchronizedRootGroup"))
+        XCTAssertTrue(pbxproj.contains("isa = PBXFileSystemSynchronizedBuildFileExceptionSet"))
+        XCTAssertTrue(pbxproj.contains("iOS/Info.plist,"), "The excluded file is not a membership exception.")
+        XCTAssertTrue(pbxproj.contains("macOS/Info.plist,"), "The INFOPLIST_FILE is not a membership exception.")
+    }
+
     func testInstantiateIntoOutputDirectory() throws {
         let outputDirectory = Path(NSTemporaryDirectory()).appendingComponent("OutputDir-\(UUID().uuidString)")
         defer { try? outputDirectory.remove() }

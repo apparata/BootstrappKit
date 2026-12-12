@@ -40,8 +40,13 @@ internal class XcodeProjectGenerator {
             throw Error.specificationFileDoesNotExist
         }
         
-        let projectSpecificationPath = PathKit.Path(specificationPath.string)
-        let projectOutputPath = PathKit.Path(projectPath.string)
+        // Standardized (`normalize()`) paths: XcodeGen matches a synced folder to its
+        // target source by comparing a normalized path with one that isn't, and
+        // standardizing drops a leading /private. For an output directory spelled
+        // /private/tmp/... or /private/var/... they would never match, and the
+        // folder's excludes and Info.plist files would be left out of the exceptions.
+        let projectSpecificationPath = PathKit.Path(specificationPath.string).normalize()
+        let projectOutputPath = PathKit.Path(projectPath.string).normalize()
 
         let xcodeGenVersion = Version("2.25.0") // XcodeGen version.
         let specificationLoader = SpecLoader(version: xcodeGenVersion)

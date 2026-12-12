@@ -1,0 +1,21 @@
+{
+	"specificationVersion": "1.0.0",
+	"templateVersion": "1.0.0",
+	"id": "Synced Folder Project Fixture",
+	"type": "Xcode Project",
+	"description": "Minimal XcodeGen template with a synced folder, used by the tests.",
+	"projectSpecification": "XcodeProject.yml",
+	"outputDirectoryName": "<{APP_NAME}>",
+	"parameters": [
+		{
+			"name": "App Name",
+			"id": "APP_NAME",
+			"type": "String"
+		}
+	],
+	"parametrizableFiles": [
+		".*\\.swift",
+		".*\\.yml"
+	],
+	"packages": []
+}
