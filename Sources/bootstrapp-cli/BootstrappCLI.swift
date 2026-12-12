@@ -7,9 +7,10 @@ import Foundation
 /// Usage:
 /// ```
 /// bootstrapp-cli <template-path> --param KEY=VALUE --verbose
+/// bootstrapp-cli <template-path> --build-check
 /// ```
 @main
-struct BootstrappCLI: ParsableCommand {
+struct BootstrappCLI: AsyncParsableCommand {
 
     static let configuration = CommandConfiguration(
         commandName: "bootstrapp-cli",
@@ -45,13 +46,17 @@ struct BootstrappCLI: ParsableCommand {
     @Flag(name: .long, help: "List the files instantiation would write, with the given parameters, without writing anything.")
     var dryRun: Bool = false
 
+    /// When set, generates a project with sample values and builds it.
+    @Flag(name: .long, help: "Generate a project (sample values for text parameters without a valid value; --param wins) and build it: swift build for Swift packages, xcodebuild for each platform of an Xcode project. Exits with status 1 if a build fails. Works in --output-dir (kept) or a temporary folder (removed, except the logs).")
+    var buildCheck: Bool = false
+
     /// When set, prints detailed progress information during instantiation.
     @Flag(name: .long, help: "Print progress information.")
     var verbose: Bool = false
 
     /// Loads the template, applies parameter and package overrides, and runs
     /// the instantiation pipeline. Prints the output path on success.
-    func run() throws {
+    func run() async throws {
         let bundleURL = URL(fileURLWithPath: (templatePath as NSString).expandingTildeInPath)
             .standardizedFileURL
 
@@ -188,6 +193,12 @@ struct BootstrappCLI: ParsableCommand {
             print("Output directory: \(outputDirectory.string)")
         }
 
+        if buildCheck {
+            try await runBuildCheck(template: template, parameters: parameters, packages: packages,
+                                    outputDirectory: outputDirectory)
+            return
+        }
+
         let bootstrapp = Bootstrapp(
             template: template,
             parameters: parameters,
@@ -216,5 +227,57 @@ struct BootstrappCLI: ParsableCommand {
         }
 
         print(outputPath.string)
+    }
+
+    // MARK: - Build check
+
+    private func runBuildCheck(template: BootstrappTemplate, parameters given: [BootstrappParameter],
+                               packages: [BootstrappPackage], outputDirectory: Path?) async throws {
+        guard TemplateBuildChecker.isBuildable(template.specification) else {
+            print("\(template.specification.type.category) templates produce nothing to build.")
+            return
+        }
+        let parameters: [BootstrappParameter]
+        do {
+            parameters = try TemplateBuildChecker.fillingSampleValues(in: given)
+        } catch {
+            throw ValidationError(error.localizedDescription)
+        }
+        let workingDirectory = outputDirectory
+            ?? Path(NSTemporaryDirectory()).appendingComponent("bootstrapp-build-check-\(UUID().uuidString.prefix(8))")
+        let checker = TemplateBuildChecker(workingDirectory: workingDirectory, keepsOutput: outputDirectory != nil)
+
+        if verbose {
+            for parameter in parameters where parameter.type == .string {
+                print("  \(parameter.id) = \(parameter.stringValue)")
+            }
+        }
+        let check = await checker.check(template, parameters: parameters, packages: packages) { stage in
+            switch stage {
+            case .generating: print("Generating...")
+            case .findingSchemes: print("Finding the scheme and platforms...")
+            case .building(let platform): print("Building (\(platform))...")
+            }
+        }
+
+        if let failure = check.failure {
+            print("error: \(failure)")
+        }
+        for build in check.builds {
+            print("\(build.platform): \(build.succeeded ? "succeeded" : "FAILED")")
+            for error in build.errors {
+                print("  \(error)")
+            }
+            if !build.succeeded || verbose {
+                print("  Log: \(build.logPath)")
+            }
+        }
+        if let output = check.outputPath {
+            print("Output: \(output)")
+        }
+        print(String(format: "%@ in %.0f s", check.succeeded ? "Build check passed" : "Build check FAILED", check.duration))
+        if !check.succeeded {
+            throw ExitCode.failure
+        }
     }
 }

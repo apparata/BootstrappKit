@@ -10,6 +10,7 @@ swift test           # Run all tests
 swift package clean  # Clean build artifacts
 .build/debug/bootstrapp-cli <template> --validate          # Check a template
 .build/debug/bootstrapp-cli <template> --param K=V --dry-run   # List what would be written
+.build/debug/bootstrapp-cli <template> --build-check         # Generate with sample values and build it
 ```
 
 ## Project Overview
@@ -43,6 +44,7 @@ The core flow in `Bootstrapp.instantiateTemplate()`:
 - **`SpecificationPackageVersionWriter`** (`PackageUpdates/SpecificationPackageVersionWriter.swift`) — Updates package versions in a `Bootstrapp.json` by editing only the `"version"` values as text (preserving formatting), verifying the result decodes
 - **`BootstrappPreview`** (`BootstrappPreview.swift`) — Dry run: `Bootstrapp.preview()` lists every content entry with its rendered path, whether it is excluded (and by which include condition) and whether it is parametrized; `previewContent(ofSourcePath:)` renders one file. Nothing is written. Shares `makeContext()` and `InclusionRules` (`InclusionRules.swift`) with `instantiateTemplate()`
 - **`BootstrappTemplateValidator`** (`Validation/`) — Checks a template and returns `BootstrappTemplateIssue`s (error/warning, file, line): tags that don't parse, unbalanced `if`/`for`, unknown names and transformers, `dependsOn`/option default mistakes, include rules naming paths that don't exist, unused parameters, unrendered files with tags (not for meta templates), and finally a trial render with default values. `TemplateTagScanner` finds tags with line numbers, since TemplateKit's errors carry none
+- **`TemplateBuildChecker`** (`BuildCheck/TemplateBuildChecker.swift`) — Generates a project from a template and builds it (`swift build` for Swift packages; for Xcode projects, the project's Debug scheme with `xcodebuild` for every platform in `SUPPORTED_PLATFORMS`, generic destinations, `CODE_SIGNING_ALLOWED=NO`), returning a `TemplateBuildCheck` (per-platform success, first distinct error lines, log paths). Text parameters without a valid value get samples from their id (`APP_NAME` → `CheckApp`) via `sampleParameters(for:)` / `fillingSampleValues(in:)`. Runs tools through `/usr/bin/xcrun` with `NO_COLOR`; cancelling the task terminates the build. General and meta templates are skipped. Don't run two checks at once: XcodeGen generation changes the current directory
 - **`XcodeProjectHeaderTemplate`** (`XcodeProjectHeaderTemplate.swift`) — Writes `xcshareddata/IDETemplateMacros.plist` (file header) for both formats
 
 ### Utilities
