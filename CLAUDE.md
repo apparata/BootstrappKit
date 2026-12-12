@@ -8,6 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 swift build          # Build the package
 swift test           # Run all tests
 swift package clean  # Clean build artifacts
+.build/debug/bootstrapp-cli <template> --validate          # Check a template
+.build/debug/bootstrapp-cli <template> --param K=V --dry-run   # List what would be written
 ```
 
 ## Project Overview
@@ -38,6 +40,8 @@ The core flow in `Bootstrapp.instantiateTemplate()`:
 - **`JSONXcodeProjectFinalizer`** (`JSONXcodeProjectFinalizer.swift`) — Validates a template-provided JSON-format project (`project.xcproj`) after rendering
 - **`PackageVersionChecker`** (`PackageUpdates/PackageVersionChecker.swift`) — Finds the latest stable version tag of package repositories over git smart HTTP (`/info/refs?service=git-upload-pack`, no `git` or GitHub API needed) and classifies updates as minor/patch or major
 - **`SpecificationPackageVersionWriter`** (`PackageUpdates/SpecificationPackageVersionWriter.swift`) — Updates package versions in a `Bootstrapp.json` by editing only the `"version"` values as text (preserving formatting), verifying the result decodes
+- **`BootstrappPreview`** (`BootstrappPreview.swift`) — Dry run: `Bootstrapp.preview()` lists every content entry with its rendered path, whether it is excluded (and by which include condition) and whether it is parametrized; `previewContent(ofSourcePath:)` renders one file. Nothing is written. Shares `makeContext()` and `InclusionRules` (`InclusionRules.swift`) with `instantiateTemplate()`
+- **`BootstrappTemplateValidator`** (`Validation/`) — Checks a template and returns `BootstrappTemplateIssue`s (error/warning, file, line): tags that don't parse, unbalanced `if`/`for`, unknown names and transformers, `dependsOn`/option default mistakes, include rules naming paths that don't exist, unused parameters, unrendered files with tags (not for meta templates), and finally a trial render with default values. `TemplateTagScanner` finds tags with line numbers, since TemplateKit's errors carry none
 - **`XcodeProjectHeaderTemplate`** (`XcodeProjectHeaderTemplate.swift`) — Writes `xcshareddata/IDETemplateMacros.plist` (file header) for both formats
 
 ### Utilities

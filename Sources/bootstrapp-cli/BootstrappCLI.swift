@@ -37,6 +37,14 @@ struct BootstrappCLI: ParsableCommand {
     @Option(name: .long, help: "Directory to create the project in (default: $TMPDIR/Results/YYYY-MM-DD). Must not already contain a directory with the project's name.")
     var outputDir: String?
 
+    /// When set, checks the template for mistakes instead of instantiating it.
+    @Flag(name: .long, help: "Check the template for mistakes instead of instantiating it. Exits with status 1 if there are errors.")
+    var validate: Bool = false
+
+    /// When set, lists what instantiation would write instead of writing it.
+    @Flag(name: .long, help: "List the files instantiation would write, with the given parameters, without writing anything.")
+    var dryRun: Bool = false
+
     /// When set, prints detailed progress information during instantiation.
     @Flag(name: .long, help: "Print progress information.")
     var verbose: Bool = false
@@ -86,6 +94,20 @@ struct BootstrappCLI: ParsableCommand {
                 print("Project format: \(specification.projectFormat.rawValue)")
             }
             print("Parameters: \(specification.parameters.map(\.id).joined(separator: ", "))")
+        }
+
+        if validate {
+            let issues = BootstrappTemplateValidator(template: template).validate()
+            for issue in issues {
+                let location = issue.line.map { "\(issue.file):\($0)" } ?? issue.file
+                print("\(location): \(issue.severity.rawValue): \(issue.message)")
+            }
+            let errors = issues.filter { $0.severity == .error }.count
+            print("\(errors) error(s), \(issues.count - errors) warning(s)")
+            if errors > 0 {
+                throw ExitCode.failure
+            }
+            return
         }
 
         // Apply parameter overrides
@@ -172,6 +194,21 @@ struct BootstrappCLI: ParsableCommand {
             packages: packages,
             outputDirectory: outputDirectory
         )
+        if dryRun {
+            let preview = try bootstrapp.preview()
+            print("\(preview.outputDirectoryName)/")
+            for entry in preview.entries {
+                let name = entry.renderedPath + (entry.isDirectory ? "/" : "")
+                var notes: [String] = []
+                if let reason = entry.exclusionReason { notes.append("excluded, \(reason)") }
+                if entry.isParametrized { notes.append("rendered") }
+                if let error = entry.error { notes.append("error: \(error)") }
+                let marker = entry.isIncluded ? "  " : "- "
+                print(marker + name + (notes.isEmpty ? "" : "  [\(notes.joined(separator: "; "))]"))
+            }
+            return
+        }
+
         let outputPath = try bootstrapp.instantiateTemplate()
 
         if verbose {

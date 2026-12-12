@@ -1,0 +1,18 @@
+{
+	"specificationVersion": "1.0.0",
+	"id": "Broken Fixture",
+	"type": "General",
+	"description": "A template with one of each mistake the validator finds.",
+	"outputDirectoryName": "<{NAME}>",
+	"parameters": [
+		{ "name": "Name", "id": "NAME", "type": "String" },
+		{ "name": "Extra", "id": "EXTRA", "type": "Bool", "default": true },
+		{ "name": "Unused", "id": "UNUSED", "type": "String", "default": "x" },
+		{ "name": "Child", "id": "CHILD", "type": "String", "dependsOn": "MISSING" }
+	],
+	"parametrizableFiles": [".*\\.swift"],
+	"includeDirectories": [
+		{ "if": "EXTRA", "directories": ["Optional"] },
+		{ "if": "EXTRA", "directories": ["<{GIT}>git"] }
+	]
+}

@@ -30,9 +30,6 @@ public class Bootstrapp {
     /// project is created in `$TMPDIR/Results/YYYY-MM-DD/`.
     public let outputDirectory: Path?
 
-    private var blacklistedDirectories: [Path] = []
-    private var blacklistedFiles: [Path] = []
-
     /// Creates a new template instantiator.
     ///
     /// - Parameters:
@@ -79,26 +76,24 @@ public class Bootstrapp {
     /// - Throws: Errors from template rendering, file I/O, or project generation.
     public func instantiateTemplate() throws -> Path {
         
-        var context = makeDefaultContext()
-        context = applySubstitutions(specification.substitutions, to: context)
-        context = applyParameters(parameters, to: context)
-        context = applyPackages(packages, to: context)
+        let context = makeContext()
         
         let outputPath = try prepareOutputDirectory(accordingTo: specification, with: context)
         let contentPath = template.contentPath
         let contentSubpaths = try contentPath.recursiveContentsOfDirectory(fullPaths: false)
         
-        try buildDirectoryBlacklist(includeDirectories: specification.includeDirectories, with: context)
-        try buildFileBlacklist(includeFiles: specification.includeFiles, with: context)
+        let rules = try InclusionRules(specification: specification, context: context)
 
         try instantiateDirectories(atSubpaths: contentSubpaths,
                                    of: contentPath,
                                    to: outputPath,
+                                   rules: rules,
                                    with: context)
         
         try instantiateFiles(atSubpaths: contentSubpaths,
                              of: contentPath,
                              to: outputPath,
+                             rules: rules,
                              with: context)
         
         switch specification.type {
@@ -140,6 +135,15 @@ public class Bootstrapp {
     }
     
     // MARK: - Context
+
+    /// The rendering context: date variables, substitutions, parameter values and packages.
+    internal func makeContext() -> Context {
+        var context = makeDefaultContext()
+        context = applySubstitutions(specification.substitutions, to: context)
+        context = applyParameters(parameters, to: context)
+        context = applyPackages(packages, to: context)
+        return context
+    }
     
     private func makeDefaultContext() -> Context {
         var context: Context = [:]
@@ -212,83 +216,18 @@ public class Bootstrapp {
         return outputPath
     }
     
-    // MARK: - Directory Blacklisting
-    
-    private func buildDirectoryBlacklist(includeDirectories: [BootstrappSpecification.IncludeDirectories],
-                                         with context: Context) throws {
-        var blacklistedDirectories: [Path] = []
-        for entry in includeDirectories {
-            
-            let conditionTokens = try ConditionLexer().tokenize(entry.condition)
-            let condition = try ConditionParser().parse(conditionTokens)
-            
-            // Don't add entry to blacklist if inclusion condition is true.
-            if try condition.evaluate(with: context) {
-                continue
-            }
-            
-            let paths: [Path] = entry.directories.map { Path($0) }
-            blacklistedDirectories.append(contentsOf: paths)
-        }
-        self.blacklistedDirectories = blacklistedDirectories
-    }
-    
-    private func shouldIncludeDirectory(at path: Path) -> Bool {
-        for blacklistedDirectory in blacklistedDirectories {
-            if path.internalPath == blacklistedDirectory.internalPath
-                || path.internalPath.hasPrefix(blacklistedDirectory.internalPath + "/") {
-                return false
-            }
-        }
-        return true
-    }
-
-    // MARK: - File Blacklisting
-    
-    private func buildFileBlacklist(includeFiles: [BootstrappSpecification.IncludeFiles],
-                                   with context: Context) throws {
-        var blacklistedFiles: [Path] = []
-        for entry in includeFiles {
-            
-            let conditionTokens = try ConditionLexer().tokenize(entry.condition)
-            let condition = try ConditionParser().parse(conditionTokens)
-            
-            // Don't add entry to blacklist if inclusion condition is true.
-            if try condition.evaluate(with: context) {
-                continue
-            }
-            
-            let paths: [Path] = entry.files.map { Path($0) }
-            blacklistedFiles.append(contentsOf: paths)
-        }
-        self.blacklistedFiles = blacklistedFiles
-    }
-    
-    private func shouldIncludeFile(at path: Path) -> Bool {
-        
-        if path.lastComponent == ".ignored-placeholder" {
-            return false
-        }
-        
-        for blacklistedFile in blacklistedFiles {
-            if path.internalPath == blacklistedFile.internalPath {
-                return false
-            }
-        }
-        return true
-    }
-    
     // MARK: - Directory & File Instantiation
     
     private func instantiateDirectories(atSubpaths contentSubpaths: [Path],
                                       of contentPath: Path,
                                       to outputPath: Path,
+                                      rules: InclusionRules,
                                       with context: Context) throws {
         // Instantiate directories with rendered filenames.
         let directories = contentSubpaths.filter { (contentPath + $0).isDirectory }
         for directoryPath in directories {
             
-            guard shouldIncludeDirectory(at: directoryPath) else {
+            guard rules.exclusion(ofDirectory: directoryPath) == nil else {
                 continue
             }
             
@@ -301,16 +240,13 @@ public class Bootstrapp {
     private func instantiateFiles(atSubpaths contentSubpaths: [Path],
                                  of contentPath: Path,
                                  to outputPath: Path,
+                                 rules: InclusionRules,
                                  with context: Context) throws {
         // Instantiate files with rendered filenames and content.
         let files = contentSubpaths.filter { !(contentPath + $0).isDirectory }
         for filePath in files {
             
-            guard shouldIncludeDirectory(at: filePath) else {
-                continue
-            }
-            
-            guard shouldIncludeFile(at: filePath) else {
+            guard rules.exclusion(ofFile: filePath) == nil else {
                 continue
             }
             
@@ -333,7 +269,7 @@ extension Bootstrapp {
     
     // MARK: - File Pattern Matcher
     
-    private func shouldParametrizeFile(_ file: Path,
+    internal func shouldParametrizeFile(_ file: Path,
                                      accordingTo specification: BootstrappSpecification) -> Bool {
         for regex in specification.parametrizableFiles {
             if regex.isMatch(file.lastComponent) {
@@ -345,17 +281,18 @@ extension Bootstrapp {
     
     // MARK: - Date Helpers
 
-    private static let dateFormatter = ISO8601DateFormatter()
-    private static let yearFormatter = DateFormatter()
-    
+    // A formatter per call: formatters with changing options can't be shared between
+    // threads, and previews and validation render concurrently.
     private func formatDate(_ date: Date, options: ISO8601DateFormatter.Options) -> String {
         // Kludge workaround, because the formatter is not returning the year.
         if options == .withYear {
-            Self.yearFormatter.dateFormat = "yyyy"
-            return Self.yearFormatter.string(from: date)
+            let formatter = DateFormatter()
+            formatter.dateFormat = "yyyy"
+            return formatter.string(from: date)
         } else {
-            Self.dateFormatter.formatOptions = options
-            return Self.dateFormatter.string(from: date)
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = options
+            return formatter.string(from: date)
         }
     }
 }
