@@ -7,7 +7,8 @@
 	"parameters": [
 		{ "name": "Name", "id": "NAME", "type": "String" },
 		{ "name": "Extra", "id": "EXTRA", "type": "Bool", "default": true },
-		{ "name": "Unused", "id": "UNUSED", "type": "String", "default": "x" },
+		{ "name": "Unused", "id": "UNUSED", "type": "String", "default": "x", "validationRegex": "^[a-z]+$", "suggestions": ["ok", "BAD", "ok"] },
+		{ "name": "Flag", "id": "FLAG", "type": "Bool", "suggestions": ["yes"] },
 		{ "name": "Child", "id": "CHILD", "type": "String", "dependsOn": "MISSING" }
 	],
 	"parametrizableFiles": [".*\\.swift"],

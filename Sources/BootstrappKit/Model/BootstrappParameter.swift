@@ -63,6 +63,10 @@ public struct BootstrappParameter {
     /// When set, this parameter is only relevant when the dependency is truthy.
     public let dependsOnParameter: String?
 
+    /// Known values for a `.string` parameter, offered as choices while any other
+    /// value can still be typed (for example development teams by name).
+    public let suggestions: [ParameterSuggestion]
+
     /// Returns the current value as `Any?`, according to the parameter's type.
     ///
     /// - For `.string`: the string value, or `nil` if empty.
@@ -88,7 +92,8 @@ public struct BootstrappParameter {
                 stringValue: String = "",
                 boolValue: Bool = false,
                 optionValue: Int = 0,
-                dependsOnParameter: String? = nil) {
+                dependsOnParameter: String? = nil,
+                suggestions: [ParameterSuggestion] = []) {
         self.name = name
         self.id = id
         self.type = type
@@ -101,6 +106,7 @@ public struct BootstrappParameter {
         self.defaultOptionValue = defaultOptionValue
         self.optionValue = optionValue
         self.dependsOnParameter = dependsOnParameter
+        self.suggestions = suggestions
     }
     
     /// Returns a copy of this parameter with an updated string value.
@@ -114,7 +120,8 @@ public struct BootstrappParameter {
                             defaultBoolValue: defaultBoolValue,
                             defaultOptionValue: defaultOptionValue,
                             stringValue: value,
-                            dependsOnParameter: dependsOnParameter)
+                            dependsOnParameter: dependsOnParameter,
+                            suggestions: suggestions)
     }
 
     /// Returns a copy of this parameter with an updated boolean value.
@@ -128,7 +135,8 @@ public struct BootstrappParameter {
                             defaultBoolValue: defaultBoolValue,
                             defaultOptionValue: defaultOptionValue,
                             boolValue: value,
-                            dependsOnParameter: dependsOnParameter)
+                            dependsOnParameter: dependsOnParameter,
+                            suggestions: suggestions)
     }
     
     /// Returns a copy of this parameter with an updated option index value.
@@ -142,7 +150,8 @@ public struct BootstrappParameter {
                             defaultBoolValue: defaultBoolValue,
                             defaultOptionValue: defaultOptionValue,
                             optionValue: value,
-                            dependsOnParameter: dependsOnParameter)
+                            dependsOnParameter: dependsOnParameter,
+                            suggestions: suggestions)
     }
     
 }
@@ -169,6 +178,7 @@ extension BootstrappParameter: Codable {
         case options
         case value
         case dependsOn
+        case suggestions
     }
     
     public init(from decoder: Decoder) throws {
@@ -212,6 +222,7 @@ extension BootstrappParameter: Codable {
         }
         
         dependsOnParameter = try container.decodeIfPresent(String.self, forKey: .dependsOn)
+        suggestions = try container.decodeIfPresent([ParameterSuggestion].self, forKey: .suggestions) ?? []
     }
     
     public func encode(to encoder: Encoder) throws {
@@ -219,7 +230,7 @@ extension BootstrappParameter: Codable {
         try container.encode(name, forKey: .name)
         try container.encode(id, forKey: .id)
         try container.encode(type, forKey: .type)
-        try container.encodeIfPresent(validationRegex?.pattern, forKey: .id)
+        try container.encodeIfPresent(validationRegex?.pattern, forKey: .validationRegex)
         try container.encodeIfPresent(options, forKey: .options)
 
         if type == .string {
@@ -234,5 +245,67 @@ extension BootstrappParameter: Codable {
         }
         
         try container.encodeIfPresent(dependsOnParameter, forKey: .dependsOn)
+        if !suggestions.isEmpty {
+            try container.encode(suggestions, forKey: .suggestions)
+        }
+    }
+}
+
+/// A known value for a string parameter, with an optional name to show for it.
+///
+/// In `Bootstrapp.json`, a suggestion is either a plain string or an object:
+///
+/// ```json
+/// "suggestions": [
+///     { "value": "CQXRBQKG85", "name": "Martin Johannesson" },
+///     "DR5YAK7GKS"
+/// ]
+/// ```
+public struct ParameterSuggestion: Hashable, Sendable {
+
+    /// The value the parameter gets when the suggestion is chosen.
+    public let value: String
+
+    /// What to call the value, if anything (for example a team's name for its id).
+    public let name: String?
+
+    public init(value: String, name: String? = nil) {
+        self.value = value
+        self.name = name
+    }
+
+    /// The name and value together, or the value alone, e.g. "Apparata AB (DR5YAK7GKS)".
+    public var label: String {
+        guard let name, !name.isEmpty, name != value else { return value }
+        return "\(name) (\(value))"
+    }
+}
+
+extension ParameterSuggestion: Codable {
+
+    enum CodingKeys: String, CodingKey {
+        case value
+        case name
+    }
+
+    public init(from decoder: Decoder) throws {
+        if let value = try? decoder.singleValueContainer().decode(String.self) {
+            self.init(value: value)
+            return
+        }
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(value: try container.decode(String.self, forKey: .value),
+                  name: try container.decodeIfPresent(String.self, forKey: .name))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        if name == nil {
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        } else {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(value, forKey: .value)
+            try container.encodeIfPresent(name, forKey: .name)
+        }
     }
 }

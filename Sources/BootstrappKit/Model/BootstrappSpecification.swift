@@ -32,6 +32,16 @@ import Foundation
              "default": "Apparata AB"
          },
          {
+             "name": "Development Team",
+             "id": "DEVELOPMENT_TEAM",
+             "type": "String",
+             "default": "DR5YAK7GKS",
+             "suggestions": [
+                 { "value": "DR5YAK7GKS", "name": "Apparata AB" },
+                 "CQXRBQKG85"
+             ]
+         },
+         {
              "name": "License",
              "id": "LICENSE_TYPE",
              "type": "Option",

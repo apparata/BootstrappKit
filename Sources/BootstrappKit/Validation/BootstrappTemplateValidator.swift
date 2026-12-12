@@ -162,8 +162,21 @@ public struct BootstrappTemplateValidator {
                 if !value.isEmpty, let regex = parameter.validationRegex, !regex.isMatch(value) {
                     collector.warning("The default value of \"\(parameter.id)\" doesn't match its validationRegex, so the form starts out invalid.", file)
                 }
+                var seenSuggestions: Set<String> = []
+                for suggestion in parameter.suggestions {
+                    if !seenSuggestions.insert(suggestion.value).inserted {
+                        collector.warning("\"\(parameter.id)\" suggests \"\(suggestion.value)\" more than once.", file)
+                    } else if suggestion.value.isEmpty {
+                        collector.warning("\"\(parameter.id)\" has an empty suggestion.", file)
+                    } else if let regex = parameter.validationRegex, !regex.isMatch(suggestion.value) {
+                        collector.warning("\"\(parameter.id)\" suggests \"\(suggestion.value)\", which doesn't match its validationRegex.", file)
+                    }
+                }
             case .bool:
                 break
+            }
+            if parameter.type != .string, !parameter.suggestions.isEmpty {
+                collector.warning("\"\(parameter.id)\" has suggestions, but only String parameters use them.", file)
             }
             if specification.substitutions[parameter.id] != nil {
                 collector.warning("\"\(parameter.id)\" is both a substitution and a parameter; the parameter wins.", file)

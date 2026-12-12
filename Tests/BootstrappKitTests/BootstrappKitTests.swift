@@ -19,6 +19,36 @@ final class BootstrappKitTests: XCTestCase {
         return try JSONDecoder().decode(BootstrappSpecification.self, from: Data(json.utf8))
     }
 
+    func testParameterSuggestions() throws {
+        let specification = try decodeSpecification("""
+            , "parameters": [
+                { "name": "Team", "id": "TEAM", "type": "String", "default": "AAA",
+                  "suggestions": [{ "value": "AAA", "name": "First Team" }, "BBB"] },
+                { "name": "Plain", "id": "PLAIN", "type": "String" }
+            ]
+            """)
+        let team = try XCTUnwrap(specification.parameters.first)
+        XCTAssertEqual(team.suggestions, [ParameterSuggestion(value: "AAA", name: "First Team"),
+                                          ParameterSuggestion(value: "BBB")])
+        XCTAssertEqual(team.suggestions.map(\.label), ["First Team (AAA)", "BBB"])
+        XCTAssertEqual(team.withValue(value: "BBB").suggestions, team.suggestions)
+        XCTAssertEqual(specification.parameters.last?.suggestions, [])
+
+        // Encoding keeps the suggestions (and the validation regex under its own key).
+        let encoded = try JSONEncoder().encode(team)
+        let decoded = try JSONDecoder().decode(BootstrappParameter.self, from: encoded)
+        XCTAssertEqual(decoded.suggestions, team.suggestions)
+        XCTAssertEqual(decoded.id, "TEAM")
+    }
+
+    func testEncodedValidationRegexKeepsTheID() throws {
+        let json = #"{ "name": "N", "id": "NAME", "type": "String", "validationRegex": "^[A-Z]+$" }"#
+        let parameter = try JSONDecoder().decode(BootstrappParameter.self, from: Data(json.utf8))
+        let decoded = try JSONDecoder().decode(BootstrappParameter.self, from: JSONEncoder().encode(parameter))
+        XCTAssertEqual(decoded.id, "NAME")
+        XCTAssertEqual(decoded.validationRegex?.pattern, "^[A-Z]+$")
+    }
+
     func testProjectFormatDefaultsToXcodeGen() throws {
         let specification = try decodeSpecification("")
         XCTAssertEqual(specification.projectFormat, .xcodeGen)

@@ -62,6 +62,9 @@ final class PreviewAndValidationTests: XCTestCase {
         XCTAssertTrue(has(.warning, main, line: 5, "Unknown transformer \"#shouted\""), "\(issues)")
         XCTAssertTrue(has(.warning, "README.md", line: 1, "doesn't match parametrizableFiles"), "\(issues)")
         XCTAssertTrue(has(.warning, "Bootstrapp.json", "\"UNUSED\" isn't used"), "\(issues)")
+        XCTAssertTrue(has(.warning, "Bootstrapp.json", "suggests \"BAD\", which doesn't match"), "\(issues)")
+        XCTAssertTrue(has(.warning, "Bootstrapp.json", "suggests \"ok\" more than once"), "\(issues)")
+        XCTAssertTrue(has(.warning, "Bootstrapp.json", "\"FLAG\" has suggestions, but only String"), "\(issues)")
         // The loop variable is not a mistake, and used parameters aren't reported.
         XCTAssertFalse(issues.contains { $0.message.contains("\"item.name\"") }, "\(issues)")
         XCTAssertFalse(issues.contains { $0.message.contains("\"NAME\" isn't used") }, "\(issues)")
