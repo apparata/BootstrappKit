@@ -191,7 +191,7 @@ let outputPath = try bootstrapp.instantiateTemplate()
 print("Generated project at: \(outputPath)")
 ```
 
-Output is written to `$TMPDIR/Results/YYYY-MM-DD/<rendered-name>/`.
+Output is written to `$TMPDIR/Results/YYYY-MM-DD/<rendered-name>/`, replacing any previous result there. Pass `outputDirectory:` to create `<rendered-name>/` in another directory instead; in that case an existing `<rendered-name>/` is never replaced, and instantiation fails with `Bootstrapp.Error.outputPathAlreadyExists`.
 
 ## CLI Usage
 
@@ -213,6 +213,11 @@ swift run bootstrapp-cli /path/to/MyTemplate \
 swift run bootstrapp-cli /path/to/MyTemplate \
     --param APP_NAME=MyApp \
     --exclude-package SomePackage
+
+# Create the project in ~/Projects/<rendered-name>/ instead of $TMPDIR/Results/YYYY-MM-DD/
+swift run bootstrapp-cli /path/to/MyTemplate \
+    --param APP_NAME=MyApp \
+    --output-dir ~/Projects
 ```
 
 The CLI prints the output path on the last line of stdout.

@@ -101,6 +101,53 @@ final class BootstrappKitTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: sourceFile.url, encoding: .utf8), "// \(appName)\n")
     }
 
+    // MARK: - Output directory
+
+    private func makeFixtureBootstrapp(appName: String, outputDirectory: Path?) throws -> Bootstrapp {
+        let fixtureURL = try XCTUnwrap(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
+            .appendingPathComponent("JSONProject")
+        let specificationData = try Data(contentsOf: fixtureURL.appendingPathComponent("Bootstrapp.json"))
+        let specification = try JSONDecoder().decode(BootstrappSpecification.self, from: specificationData)
+        let template = BootstrappTemplate(id: specification.id,
+                                          url: fixtureURL,
+                                          specification: specification,
+                                          document: nil,
+                                          previewImageFiles: [],
+                                          presetsPath: nil)
+        return Bootstrapp(template: template,
+                          parameters: specification.parameters.map { $0.withValue(value: appName) },
+                          packages: specification.packages,
+                          outputDirectory: outputDirectory)
+    }
+
+    func testInstantiateIntoOutputDirectory() throws {
+        let outputDirectory = Path(NSTemporaryDirectory()).appendingComponent("OutputDir-\(UUID().uuidString)")
+        defer { try? outputDirectory.remove() }
+
+        let projectPath = try makeFixtureBootstrapp(appName: "OutApp", outputDirectory: outputDirectory)
+            .instantiateTemplate()
+
+        XCTAssertEqual(projectPath.string, outputDirectory.appendingComponent("OutApp/OutApp.xcodeproj").string)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: projectPath.appendingComponent("project.xcproj").string))
+    }
+
+    func testOutputDirectoryNeverOverwritesExistingProject() throws {
+        let outputDirectory = Path(NSTemporaryDirectory()).appendingComponent("OutputDir-\(UUID().uuidString)")
+        defer { try? outputDirectory.remove() }
+        let existing = outputDirectory.appendingComponent("OutApp")
+        try existing.createDirectory()
+        let keepFile = existing.appendingComponent("keep.txt")
+        try "keep".write(to: keepFile.url, atomically: true, encoding: .utf8)
+
+        XCTAssertThrowsError(try makeFixtureBootstrapp(appName: "OutApp", outputDirectory: outputDirectory)
+            .instantiateTemplate()) { error in
+            guard case Bootstrapp.Error.outputPathAlreadyExists = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: keepFile.string))
+    }
+
     func testFinalizerRejectsMissingProjectFile() throws {
         let directory = Path(NSTemporaryDirectory()).appendingComponent("Missing-\(UUID().uuidString).xcodeproj")
         try directory.createDirectory()

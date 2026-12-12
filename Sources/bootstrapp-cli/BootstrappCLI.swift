@@ -32,8 +32,9 @@ struct BootstrappCLI: ParsableCommand {
     @Option(name: .long, parsing: .upToNextOption, help: "Exclude a spec-defined package by name. Repeatable.")
     var excludePackage: [String] = []
 
-    /// An optional override for the output directory path.
-    @Option(name: .long, help: "Override the output directory.")
+    /// An optional directory to create the project directory in, instead of
+    /// `$TMPDIR/Results/YYYY-MM-DD/`.
+    @Option(name: .long, help: "Directory to create the project in (default: $TMPDIR/Results/YYYY-MM-DD). Must not already contain a directory with the project's name.")
     var outputDir: String?
 
     /// When set, prints detailed progress information during instantiation.
@@ -156,7 +157,21 @@ struct BootstrappCLI: ParsableCommand {
             print("Instantiating template...")
         }
 
-        let bootstrapp = Bootstrapp(template: template, parameters: parameters, packages: packages)
+        // Resolve the output directory now, relative to the current directory,
+        // since project generation may change the current directory.
+        let outputDirectory = outputDir.map { path in
+            Path(URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL.path)
+        }
+        if verbose, let outputDirectory {
+            print("Output directory: \(outputDirectory.string)")
+        }
+
+        let bootstrapp = Bootstrapp(
+            template: template,
+            parameters: parameters,
+            packages: packages,
+            outputDirectory: outputDirectory
+        )
         let outputPath = try bootstrapp.instantiateTemplate()
 
         if verbose {

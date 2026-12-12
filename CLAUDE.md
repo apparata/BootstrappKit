@@ -21,7 +21,7 @@ BootstrappKit is a Swift framework (macOS 13+, Swift 5.9+) for project template 
 The core flow in `Bootstrapp.instantiateTemplate()`:
 
 1. **Build context** — Merges date/time variables, specification substitutions, user-provided parameters, and Swift package dependencies into a `[String: Any?]` dictionary
-2. **Prepare output** — Creates output directory at `/tmp/Results/YYYY-MM-DD/{rendered name}/`
+2. **Prepare output** — Creates output directory at `$TMPDIR/Results/YYYY-MM-DD/{rendered name}/` (replacing a previous result), or at `{outputDirectory}/{rendered name}/` when `outputDirectory` is given (failing if it already exists, never deleting)
 3. **Build blacklists** — Evaluates conditional expressions (via TemplateKit's condition lexer/parser) to determine which directories and files to exclude
 4. **Instantiate directories** — Renders directory names through TemplateKit, creates them in output
 5. **Instantiate files** — Renders filenames; for files matching `parametrizableFiles` regex patterns, also renders content through TemplateKit; others are copied verbatim

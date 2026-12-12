@@ -52,5 +52,5 @@ You are a skill that instantiates projects from Bootstrapp template bundles usin
 
 - The first build may take a while as Swift resolves and compiles dependencies.
 - Template files use `<{ }>` delimiters for variable substitution, conditionals, and loops.
-- The output goes to `/tmp/Results/YYYY-MM-DD/<project-name>/` by default.
+- The output goes to `$TMPDIR/Results/YYYY-MM-DD/<project-name>/` by default. If the user wants it somewhere else, add `--output-dir <directory>`; the project is created in `<directory>/<project-name>/`, and the CLI fails rather than overwrite it if that already exists.
 - Import paths in templates (e.g. `<{ import "../../Common/Licenses/MIT.txt" }>`) resolve relative to the template's Content directory, so the surrounding directory structure matters.

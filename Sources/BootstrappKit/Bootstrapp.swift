@@ -26,6 +26,10 @@ public class Bootstrapp {
     /// Swift package dependencies to include in the generated project.
     public let packages: [BootstrappPackage]
 
+    /// The directory the project directory is created in. When `nil`, the
+    /// project is created in `$TMPDIR/Results/YYYY-MM-DD/`.
+    public let outputDirectory: Path?
+
     private var blacklistedDirectories: [Path] = []
     private var blacklistedFiles: [Path] = []
 
@@ -35,14 +39,32 @@ public class Bootstrapp {
     ///   - template: The template bundle to instantiate.
     ///   - parameters: Resolved parameter values for template rendering.
     ///   - packages: Swift package dependencies to include.
+    ///   - outputDirectory: The directory to create the project directory in
+    ///     (named by the specification's `outputDirectoryName`). When `nil`,
+    ///     `$TMPDIR/Results/YYYY-MM-DD/` is used.
     public init(
         template: BootstrappTemplate,
         parameters: [BootstrappParameter],
-        packages: [BootstrappPackage]
+        packages: [BootstrappPackage],
+        outputDirectory: Path? = nil
     ) {
         self.template = template
         self.parameters = parameters
         self.packages = packages
+        self.outputDirectory = outputDirectory
+    }
+
+    /// Errors that can occur during instantiation.
+    public enum Error: Swift.Error, LocalizedError {
+        /// The project directory already exists in an explicitly given output directory.
+        case outputPathAlreadyExists(String)
+
+        public var errorDescription: String? {
+            switch self {
+            case .outputPathAlreadyExists(let path):
+                return "The output path already exists: \(path)"
+            }
+        }
     }
 
     /// Runs the full template instantiation pipeline and returns the output path.
@@ -164,13 +186,23 @@ public class Bootstrapp {
     private func prepareOutputDirectory(accordingTo specification: BootstrappSpecification,
                                       with context: Context) throws -> Path {
         let renderedDirectoryName = try Template(specification.outputDirectoryName).render(context: context)
+
+        if let outputDirectory {
+            // Never delete anything in a directory chosen by the caller.
+            let outputPath = outputDirectory.appendingComponent(renderedDirectoryName)
+            if outputPath.exists {
+                throw Error.outputPathAlreadyExists(outputPath.string)
+            }
+            try outputPath.createDirectory(withIntermediateDirectories: true, attributes: nil)
+            return outputPath
+        }
+
         let outputPath = Path.temporaryDirectory
             .appendingComponent("Results")
             .appendingComponent(formatDate(Date(), options: [.withYear, .withMonth, .withDay, .withDashSeparatorInDate]))
             .appendingComponent(renderedDirectoryName)
-        
-        
-        
+
+        // The default location is scratch space, so replace any previous result.
         if outputPath.exists {
             try outputPath.remove()
         }
