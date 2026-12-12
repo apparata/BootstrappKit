@@ -148,6 +148,32 @@ import Foundation
  }
 
 
+
+ Xcode Project Example (JSON project format, Xcode 27.2+):
+
+ Instead of an XcodeGen specification, the template ships the .xcodeproj
+ directory itself as content, e.g. "Content/<{APP_NAME}>.xcodeproj/project.xcproj",
+ which is rendered like any other parametrizable file. "projectSpecification"
+ names the rendered .xcodeproj directory, relative to the output directory.
+
+ {
+     "specificationVersion": "1.0.0",
+     "templateVersion": "1.0.0",
+     "id": "Shoebox Mac App",
+     "type": "Xcode Project",
+     "projectFormat": "JSON",
+     "projectSpecification": "<{APP_NAME}>.xcodeproj",
+     "outputDirectoryName": "<{APP_NAME}>",
+     ...
+     "parametrizableFiles": [
+         ".*\\.swift",
+         ".*\\.xcproj",
+         ".*\\.xcscheme"
+     ]
+ }
+
+ "projectFormat" is optional and defaults to "XcodeGen".
+
 ---------------------------------------------------------------------------- */
 
 /// The decoded representation of a `Bootstrapp.json` template specification.
@@ -166,6 +192,17 @@ public struct BootstrappSpecification {
         case xcodeProjectRequiresProjectSpecification
     }
 
+    /// How the Xcode project of an Xcode Project template is produced.
+    public enum XcodeProjectFormat: String, Codable, Hashable {
+        /// `projectSpecification` is an XcodeGen spec (e.g. `XcodeProject.yml`)
+        /// that is used to generate a `project.pbxproj` based project.
+        case xcodeGen = "XcodeGen"
+        /// The template contains the `.xcodeproj` directory with a
+        /// `project.xcproj` file in the JSON project format (Xcode 27.2+).
+        /// `projectSpecification` is the path of the rendered `.xcodeproj`.
+        case json = "JSON"
+    }
+
     /// The kind of project a template produces.
     public enum ProjectType {
         /// A meta-template that generates general project templates.
@@ -176,7 +213,9 @@ public struct BootstrappSpecification {
         case swiftMetaTemplate
         /// A general-purpose project (no Xcode project or Swift package generation).
         case general
-        /// An Xcode project, with the associated XcodeGen YAML specification filename.
+        /// An Xcode project. For the XcodeGen format the associated value is the
+        /// XcodeGen YAML specification filename; for the JSON format it is the
+        /// (parametrized) name of the `.xcodeproj` directory shipped as content.
         case xcodeProject(specification: String)
         /// A Swift package project.
         case swiftPackage
@@ -209,6 +248,9 @@ public struct BootstrappSpecification {
 
     /// The kind of project this template produces.
     public let type: ProjectType
+
+    /// How the Xcode project is produced. Only meaningful for `.xcodeProject` templates.
+    public let projectFormat: XcodeProjectFormat
 
     /// A human-readable description of what the template does.
     public let description: String
@@ -278,7 +320,9 @@ extension BootstrappSpecification: Codable {
     enum CodingKeys: String, CodingKey {
         case id
         case version = "specificationVersion"
+        case templateVersion
         case type
+        case projectFormat
         case description
         case projectSpecification
         case outputDirectoryName
@@ -315,10 +359,13 @@ extension BootstrappSpecification: Codable {
         }
 
         
+        projectFormat = try container.decodeIfPresent(XcodeProjectFormat.self, forKey: .projectFormat) ?? .xcodeGen
+
         id = try container.decode(String.self, forKey: .id)
         let specificationVersionString = try container.decode(String.self, forKey: .version)
         specificationVersion = try VersionNumber(specificationVersionString)
-        let templateVersionString = try container.decode(String.self, forKey: .version)
+        let templateVersionString = try container.decodeIfPresent(String.self, forKey: .templateVersion)
+            ?? specificationVersionString
         templateVersion = try VersionNumber(templateVersionString)
         description = try container.decode(String.self, forKey: .description)
         outputDirectoryName = try container.decode(String.self, forKey: .outputDirectoryName)
@@ -348,11 +395,12 @@ extension BootstrappSpecification: Codable {
         case .xcodeProject(let specification):
             try container.encode("Xcode Project", forKey: .type)
             try container.encode(specification, forKey: .projectSpecification)
+            try container.encode(projectFormat, forKey: .projectFormat)
         }
         
         try container.encode(id, forKey: .id)
         try container.encode(specificationVersion.string, forKey: .version)
-        try container.encode(templateVersion.string, forKey: .version)
+        try container.encode(templateVersion.string, forKey: .templateVersion)
         try container.encode(description, forKey: .description)
         try container.encode(outputDirectoryName, forKey: .outputDirectoryName)
         try container.encode(substitutions, forKey: .substitutions)

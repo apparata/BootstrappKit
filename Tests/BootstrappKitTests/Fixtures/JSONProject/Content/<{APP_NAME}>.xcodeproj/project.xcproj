@@ -1,0 +1,28 @@
+{
+  "default-configuration": "Debug",
+  "configurations": [
+    "Debug",
+    "Release",
+  ],
+  "packages": [
+<{ for package in packages }>
+    {
+      "kind": "remote",
+      "repository": "<{ package.url }>",
+      "version": {
+        "version": "<{ package.version }>",
+      },
+    },
+<{ end }>
+  ],
+  "files": [
+    { "kind": "folder", "path": "<{APP_NAME}>", "target-membership": [ "<{APP_NAME}>" ] },
+  ],
+  "targets": [
+    {
+      "name": "<{APP_NAME}>",
+      "id": "5BA0000000000000000000A1",
+      "product-type": "application",
+    },
+  ],
+}

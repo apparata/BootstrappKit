@@ -69,29 +69,10 @@ internal class XcodeProjectGenerator {
         try fileWriter.writeXcodeProject(xcodeProject, to: xcodeProjectPath)
         try fileWriter.writePlists()
         
-        try writeHeaderTemplate(under: xcodeProjectPath, context: context)
+        try XcodeProjectHeaderTemplate.write(under: Path(xcodeProjectPath.string), context: context)
         
         print("Created project at \(projectPath)")
         
         return Path(xcodeProjectPath.string)
-    }
-    
-    private func writeHeaderTemplate(under xcodeProjectPath: PathKit.Path, context: Context) throws {
-        let templatePath = xcodeProjectPath + "xcshareddata/IDETemplateMacros.plist"
-        let year: String = context["CURRENT_YEAR"] as? String ?? "YEAR"
-        let copyrightHolder: String = context["COPYRIGHT_HOLDER"] as? String ?? "COPYRIGHT_HOLDER"
-        let template = """
-        <?xml version="1.0" encoding="UTF-8"?>
-        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-        <plist version="1.0">
-        <dict>
-            <key>FILEHEADER</key>
-            <string>
-        //  Copyright © \(year) \(copyrightHolder). All rights reserved.
-        //</string>
-        </dict>
-        </plist>
-        """
-        try template.write(to: templatePath.url, atomically: true, encoding: .utf8)
     }
 }

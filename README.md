@@ -1,6 +1,6 @@
 # BootstrappKit
 
-A Swift framework for project template instantiation. BootstrappKit takes template bundles containing a specification, content files, and optional documentation, then generates fully rendered projects with parameter substitution, conditional file/directory inclusion, and optional Xcode project generation via XcodeGen.
+A Swift framework for project template instantiation. BootstrappKit takes template bundles containing a specification, content files, and optional documentation, then generates fully rendered projects with parameter substitution, conditional file/directory inclusion, and optional Xcode project generation, either via XcodeGen or using the JSON project format introduced in Xcode 27.2.
 
 ## Template Bundle Structure
 
@@ -81,10 +81,35 @@ The `Bootstrapp.json` file defines the template configuration:
 |------|-----------|-------------|
 | General | `"General"` | Plain file generation, no project structure |
 | Swift Package | `"Swift Package"` | Generates a Swift package |
-| Xcode Project | `"Xcode Project"` | Generates an `.xcodeproj` via XcodeGen (requires `projectSpecification` field) |
+| Xcode Project | `"Xcode Project"` | Produces an `.xcodeproj` (requires `projectSpecification` field; see [Xcode Project Formats](#xcode-project-formats)) |
 | General Meta Template | `"General Meta Template"` | A template that produces other templates |
 | Swift Meta Template | `"Swift Meta Template"` | A meta-template for Swift package templates |
 | Xcode Meta Template | `"Xcode Meta Template"` | A meta-template for Xcode project templates |
+
+### Xcode Project Formats
+
+Xcode Project templates set the optional `projectFormat` field to choose how the project is produced:
+
+| `projectFormat` | `projectSpecification` | How it works |
+|-----------------|------------------------|--------------|
+| `"XcodeGen"` (default) | XcodeGen YAML file in `Content/`, e.g. `"XcodeProject.yml"` | The rendered YAML is fed to XcodeGen, which writes a `project.pbxproj` based project. |
+| `"JSON"` | The `.xcodeproj` directory in `Content/`, e.g. `"<{APP_NAME}>.xcodeproj"` | The template ships `<{APP_NAME}>.xcodeproj/project.xcproj` (Xcode 27.2's JSON project format) and any shared schemes as ordinary content. They are rendered like other parametrizable files, then BootstrappKit checks that `project.xcproj` exists and parses, and adds the file header template. Nothing is generated. |
+
+For the JSON format, add `".*\\.xcproj"` (and `".*\\.xcscheme"` if the template ships schemes) to `parametrizableFiles`. The format allows trailing commas, which makes loops easy:
+
+```
+  "packages": [
+<{ for package in packages }>
+    {
+      "kind": "remote",
+      "repository": "<{ package.url }>",
+      "version": { "version": "<{ package.version }>" },
+    },
+<{ end }>
+  ],
+```
+
+A good way to get the canonical form is to build a reference project with Xcode's `xcodeproj` command line tool (`xcodeproj init`, `target add`, `pkg add`, `setting set`, …), check it with `xcprojformatter`, and then replace names with template tags.
 
 ### Parameter Types
 

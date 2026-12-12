@@ -1,0 +1,28 @@
+{
+	"specificationVersion": "1.0.0",
+	"templateVersion": "2.1.0",
+	"id": "JSON Project Fixture",
+	"type": "Xcode Project",
+	"projectFormat": "JSON",
+	"description": "Minimal JSON project format template used by the tests.",
+	"projectSpecification": "<{APP_NAME}>.xcodeproj",
+	"outputDirectoryName": "<{APP_NAME}>",
+	"parameters": [
+		{
+			"name": "App Name",
+			"id": "APP_NAME",
+			"type": "String"
+		}
+	],
+	"parametrizableFiles": [
+		".*\\.swift",
+		".*\\.xcproj"
+	],
+	"packages": [
+		{
+			"name": "CGMath",
+			"url": "https://github.com/apparata/CGMath.git",
+			"version": "1.1.2"
+		}
+	]
+}

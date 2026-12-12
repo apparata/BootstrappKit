@@ -81,6 +81,9 @@ struct BootstrappCLI: ParsableCommand {
         if verbose {
             print("Template: \(specification.id)")
             print("Type: \(specification.type)")
+            if case .xcodeProject = specification.type {
+                print("Project format: \(specification.projectFormat.rawValue)")
+            }
             print("Parameters: \(specification.parameters.map(\.id).joined(separator: ", "))")
         }
 

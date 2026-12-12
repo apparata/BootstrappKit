@@ -12,7 +12,7 @@ swift package clean  # Clean build artifacts
 
 ## Project Overview
 
-BootstrappKit is a Swift framework (macOS 13+, Swift 5.9+) for project template instantiation. It takes template bundles containing a specification, content files, and optional documentation, then generates fully rendered projects with parameter substitution, conditional file/directory inclusion, and optional Xcode project generation via XcodeGen.
+BootstrappKit is a Swift framework (macOS 13+, Swift 5.9+) for project template instantiation. It takes template bundles containing a specification, content files, and optional documentation, then generates fully rendered projects with parameter substitution, conditional file/directory inclusion, and optional Xcode project generation via XcodeGen or the Xcode 27.2 JSON project format.
 
 ## Architecture
 
@@ -25,7 +25,7 @@ The core flow in `Bootstrapp.instantiateTemplate()`:
 3. **Build blacklists** — Evaluates conditional expressions (via TemplateKit's condition lexer/parser) to determine which directories and files to exclude
 4. **Instantiate directories** — Renders directory names through TemplateKit, creates them in output
 5. **Instantiate files** — Renders filenames; for files matching `parametrizableFiles` regex patterns, also renders content through TemplateKit; others are copied verbatim
-6. **Project generation** — For `.xcodeProject` type, delegates to `XcodeProjectGenerator` which uses XcodeGen to produce an `.xcodeproj` from a YAML spec
+6. **Project generation** — For `.xcodeProject` type, depends on `specification.projectFormat`: `.xcodeGen` (default) delegates to `XcodeProjectGenerator`, which uses XcodeGen to produce an `.xcodeproj` from a YAML spec; `.json` means the template shipped `<Name>.xcodeproj/project.xcproj` (Xcode 27.2 JSON project format) as content, and `JSONXcodeProjectFinalizer` only checks that it exists and parses (JSON5, trailing commas allowed)
 
 ### Key Types
 
@@ -35,6 +35,8 @@ The core flow in `Bootstrapp.instantiateTemplate()`:
 - **`BootstrappParameter`** (`Model/BootstrappParameter.swift`) — Template parameter with types: `.string` (with optional regex validation), `.bool`, `.option`; supports conditional dependencies via `dependsOn`
 - **`BootstrappPackage`** (`Model/BootstrappPackage.swift`) — Swift package dependency (name, URL, version) to include in generated projects
 - **`XcodeProjectGenerator`** (`XcodeProjectGenerator.swift`) — Wraps XcodeGen to generate Xcode projects from YAML specifications
+- **`JSONXcodeProjectFinalizer`** (`JSONXcodeProjectFinalizer.swift`) — Validates a template-provided JSON-format project (`project.xcproj`) after rendering
+- **`XcodeProjectHeaderTemplate`** (`XcodeProjectHeaderTemplate.swift`) — Writes `xcshareddata/IDETemplateMacros.plist` (file header) for both formats
 
 ### Utilities
 
@@ -82,7 +84,7 @@ Resolved relative to the `root` URL passed to `Template.render(context:root:)`.
 
 ### Dependencies
 
-- **XcodeGen** (branch: `synced_folder`) — Xcode project generation; currently pinned to a branch for Xcode 16 folder support (needs updating to a release version)
+- **XcodeGen** (2.45.3) — Xcode project generation for `projectFormat: "XcodeGen"` templates
 - **TemplateKit** (0.6.0) — Template rendering with condition evaluation
 - **Markin** (0.7.1) — Markdown parsing for template documentation
 

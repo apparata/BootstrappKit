@@ -96,6 +96,14 @@ public class Bootstrapp {
         case .swiftPackage:
             return outputPath
                                         
+        case .xcodeProject(let specificationFilename) where specification.projectFormat == .json:
+            // The template ships the .xcodeproj (JSON project format) as content,
+            // so it has already been rendered. The name may be parametrized.
+            let renderedProjectName = try Template(specificationFilename).render(context: context)
+            let xcodeProjectPath = outputPath.appendingComponent(renderedProjectName)
+            return try JSONXcodeProjectFinalizer().finalize(xcodeProjectPath: xcodeProjectPath,
+                                                            context: context)
+
         case .xcodeProject(let specificationFilename):
             let projectSpecificationPath = outputPath.appendingComponent(specificationFilename)
             let projectGenerator = XcodeProjectGenerator()

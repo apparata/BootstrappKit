@@ -37,6 +37,9 @@ let package = Package(
                 "BootstrappKit",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]),
-        .testTarget(name: "BootstrappKitTests", dependencies: ["BootstrappKit"]),
+        .testTarget(
+            name: "BootstrappKitTests",
+            dependencies: ["BootstrappKit"],
+            resources: [.copy("Fixtures")]),
     ]
 )
